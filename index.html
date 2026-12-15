@@ -271,6 +271,7 @@ body.touch #mini{left:14px;right:auto;bottom:auto;top:100px;width:96px;height:96
   #eqPowers{display:none}
   #topbar .sp{display:none}
 }
+@media (max-height:420px){body.touch #mini{top:86px;width:70px;height:70px}#joy{bottom:22px}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -1480,7 +1481,8 @@ function updateFighter(f, dt) {
   const spd = 235 * (f.slowT > 0 ? 0.55 : 1) * (f.pool === 'mud' ? 0.5 : f.pool === 'ice' ? 1.12 : 1);
   if (!f.iv) f.iv = [0, 0];
   if (f.pool === 'ice') { const k = 1 - Math.exp(-2.4 * dt); f.iv[0] += (mx * spd - f.iv[0]) * k; f.iv[1] += (my * spd - f.iv[1]) * k; }
-  else { f.iv[0] = mx * spd; f.iv[1] = my * spd; }
+  else { const k = 1 - Math.exp(-(f === G.me ? 22 : 10) * dt); f.iv[0] += (mx * spd - f.iv[0]) * k; f.iv[1] += (my * spd - f.iv[1]) * k; }
+  if (f.dashT > 0 || f.stunT > 0) f.iv[0] = f.iv[1] = 0;
   let dx = f.iv[0] * dt, dy = f.iv[1] * dt;
   if (f.pool === 'lava' && G.t > 0) { f.lavaT = (f.lavaT || 0) + dt; if (f.lavaT > 0.5) { f.lavaT = 0; damage(f, f.maxHp * 0.05, null, true); f.lastCombat = G.t; } if (Math.random() < .3) G.fx.push({ x: f.x + rand(-14, 14), y: f.y - rand(0, 20), vx: rand(-20, 20), vy: -rand(60, 140), t: 0, life: .5, col: pick(['#ff6a1a', '#ffd040']), sz: 6, g: 0 }); }
   if (f.pool === 'mud' && f.moving && Math.random() < .15) G.fx.push({ x: f.x + rand(-10, 10), y: f.y, vx: rand(-30, 30), vy: -rand(30, 80), t: 0, life: .35, col: '#5a4028', sz: 6, g: 300 });
@@ -1491,8 +1493,8 @@ function updateFighter(f, dt) {
   }
   dx += f.kb[0] * dt; dy += f.kb[1] * dt; f.kb[0] *= Math.pow(0.002, dt); f.kb[1] *= Math.pow(0.002, dt);
   f.moving = ml > 0.1 || f.dashT > 0;
-  if (ml > 0.1) { f.lastDir = [mx / Math.hypot(mx, my), my / Math.hypot(mx, my)]; if (Math.abs(mx) > 0.1 && f.swingT <= 0) f.facing = mx > 0 ? 1 : -1; }
-  if (f.moving) f.anim += dt * 9;
+  if (ml > 0.1) { f.lastDir = [mx / Math.hypot(mx, my), my / Math.hypot(mx, my)]; if (Math.abs(mx) > (f.isBot ? .35 : .1) && f.swingT <= 0) f.facing = mx > 0 ? 1 : -1; }
+  if (f.moving) f.anim += dt * 9 * clamp(Math.hypot(f.iv[0], f.iv[1]) / 235, .5, 1.3);
   moveCircle(f, dx, dy);
   f.inBush = inBush(f.x, f.y);
   if (G.t - f.lastCombat > 3 && f.hp < f.maxHp) heal(f, f.maxHp * 0.12 * dt);
@@ -1651,26 +1653,30 @@ function update(dt) {
   for (let i = G.fx.length - 1; i >= 0; i--) { const e = G.fx[i]; e.t += dt; if (e.vx !== undefined) { if (e.to) { e.x += (e.to.x - e.x) * dt * 6; e.y += (e.to.y - e.y) * dt * 6; } else { e.x += e.vx * dt; e.y += e.vy * dt; e.vy += (e.g || 0) * dt; } } if (e.t > e.life) G.fx.splice(i, 1); }
   for (let i = G.texts.length - 1; i >= 0; i--) { const t = G.texts[i]; t.t += dt; t.y -= 40 * dt; if (t.t > .8) G.texts.splice(i, 1); }
   if (G.banner) { G.banner.t -= dt; if (G.banner.t <= 0) G.banner = null; }
-  G.shake *= Math.pow(0.001, dt);
+  G.shake *= Math.pow(0.002, dt); if (G.shake < .3) G.shake = 0;
   // camera: follow and look a little toward where you aim
   const me = G.me; let lx = 0, ly = 0;
   if (me.alive) {
-    if (!isTouch) { const [wx, wy] = screenToWorld(mouse.x, mouse.y); lx = clamp((wx - me.x) * .18, -110, 110); ly = clamp((wy - me.y) * .18, -80, 80); }
+    if (!isTouch) { lx = clamp((mouse.x - innerWidth / 2) / VIEW * .18, -110, 110); ly = clamp((mouse.y - innerHeight / 2) / VIEW * .18, -80, 80); }
     else if (G.aim && G.aim.on) { lx = G.aim.dx * 90; ly = G.aim.dy * 70; }
   }
-  const tx = me.x + lx, ty = me.y + ly;
-  G.cam.x += (tx - G.cam.x) * Math.min(1, dt * 6); G.cam.y += (ty - G.cam.y) * Math.min(1, dt * 6);
-  if (!me.alive) { const al = G.fighters.find(f => f.alive); if (al) { G.cam.x += (al.x - G.cam.x) * dt * 2; G.cam.y += (al.y - G.cam.y) * dt * 2; } }
-  updateHud();
+  if (!me.alive) { const al = G.fighters.find(f => f.alive); if (al) { const k = 1 - Math.exp(-2.5 * dt); G.cam.x += (al.x - G.cam.x) * k; G.cam.y += (al.y - G.cam.y) * k; } }
+  else {
+    // follow the player tightly (no lag on the body), ease only the look-ahead part
+    G.look = G.look || [0, 0]; const k = 1 - Math.exp(-5 * dt); G.look[0] += (lx - G.look[0]) * k; G.look[1] += (ly - G.look[1]) * k;
+    const kb = 1 - Math.exp(-14 * dt); G.cam.x += (me.x + G.look[0] - G.cam.x) * kb; G.cam.y += (me.y + G.look[1] - G.cam.y) * kb;
+  }
 }
 
 /* ---- HUD ---- */
+const HUDC = {};
 function updateHud() {
   const me = G.me;
-  $('#hAlive').textContent = G.fighters.filter(f => f.alive).length;
+  const setT = (id, v) => { const e = HUDC[id] || (HUDC[id] = $(id)); if (e.textContent !== String(v)) e.textContent = v; };
+  setT('#hAlive', G.fighters.filter(f => f.alive).length);
   const zs = 20 - G.t;
-  $('#hZone').textContent = G.t < 0 ? 'Get ready' : zs > 0 ? 'Zone in ' + Math.ceil(zs) + 's' : G.zoneR > G.zoneMin + 1 ? 'Zone closing!' : 'Final zone';
-  $('#hZone').style.color = zs <= 0 ? '#ff8a8a' : '';
+  setT('#hZone', G.t < 0 ? 'Get ready' : zs > 0 ? 'Zone in ' + Math.ceil(zs) + 's' : G.zoneR > G.zoneMin + 1 ? 'Zone closing!' : 'Final zone');
+  const zc = zs <= 0 ? '#ff8a8a' : ''; if (HUDC['#hZone'].style.color !== zc && (zc || HUDC['#hZone'].style.color)) HUDC['#hZone'].style.color = zc;
   const bm = $('#bigMsg');
   let html = '';
   if (G.t < -1.6) html = '<span class="mapTitle">' + G.map.T.name + '</span><small>' + POOL_INFO[G.map.T.pool] + '</small>';
@@ -1681,10 +1687,10 @@ function updateHud() {
   G.ui.forEach((ui, i) => {
     if (!ui.id) return;
     let cd = 0, txt = '';
-    if (i === 3) { const pct = Math.round(me.sup * 100); [ui.sfill, ui.tfill].forEach(e => e && (e.style.height = pct + '%')); [ui.slot, ui.tb].forEach(e => e.classList.toggle('ready', me.sup >= 1)); }
-    else if (i === 0) { [ui.ammo, ui.tammo].forEach(a => a && a.querySelectorAll('i').forEach((pip, k) => pip.className = k < me.ammo ? 'on' : '')); }
+    if (i === 3) { const pct = Math.round(me.sup * 100); if (ui.lastPct !== pct) { ui.lastPct = pct; [ui.sfill, ui.tfill].forEach(e => e && (e.style.height = pct + '%')); [ui.slot, ui.tb].forEach(e => e.classList.toggle('ready', me.sup >= 1)); } return; }
+    else if (i === 0) { if (ui.lastAmmo !== me.ammo) { ui.lastAmmo = me.ammo; [ui.ammo, ui.tammo].forEach(a => a && a.querySelectorAll('i').forEach((pip, k) => pip.className = k < me.ammo ? 'on' : '')); } return; }
     else { cd = me.cds[ui.id] || 0; txt = cd.toFixed(cd < 1 ? 1 : 0); }
-    [ui.ov, ui.tov].forEach(ov => { if (!ov) return; ov.classList.toggle('hidden', cd <= 0); if (cd > 0 && ov.textContent !== txt) ov.textContent = txt; });
+    [ui.ov, ui.tov].forEach(ov => { if (!ov) return; if ((cd <= 0) !== ov.classList.contains('hidden')) ov.classList.toggle('hidden', cd <= 0); if (cd > 0 && ov.textContent !== txt) ov.textContent = txt; });
   });
   const info = '<span class="cur">⚔ ' + me.kills + ' KO</span><span class="cur" style="color:#6aff9a">▲ ' + me.cubes + ' cubes</span>';
   if ($('#hudInfo').innerHTML !== info) $('#hudInfo').innerHTML = info;
@@ -1692,17 +1698,19 @@ function updateHud() {
 
 /* ---- render ---- */
 let VIEW = 1;
-function screenToWorld(sx, sy) { return [(sx - cv.width / 2 / devicePixelRatio) / VIEW + G.cam.x, (sy - cv.height / 2 / devicePixelRatio) / VIEW + G.cam.y]; }
+let PXK = 1; const snap = v => Math.round(v * PXK) / PXK;
+function screenToWorld(sx, sy) { return [(sx - innerWidth / 2) / VIEW + G.cam.x, (sy - innerHeight / 2) / VIEW + G.cam.y]; }
 function render() {
-  const dpr = devicePixelRatio || 1;
-  const w = cv.width / dpr, h = cv.height / dpr;
+  const dpr = cv.width / innerWidth;
+  const w = innerWidth, h = innerHeight;
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.imageSmoothingEnabled = false;
   ctx.fillStyle = '#1a1228'; ctx.fillRect(0, 0, w, h);
   if (!G) return;
   VIEW = clamp(Math.min(w / 1000, h / 640), 0.5, 1.6);
-  const sx = G.shake ? rand(-G.shake, G.shake) : 0, sy = G.shake ? rand(-G.shake, G.shake) : 0;
+  const sx = G.shake > .3 ? G.shake * Math.sin(G.t * 71) * .8 : 0, sy = G.shake > .3 ? G.shake * Math.cos(G.t * 59) * .8 : 0;
+  PXK = VIEW * dpr;
   ctx.save();
-  ctx.translate(w / 2 + sx, h / 2 + sy); ctx.scale(VIEW, VIEW); ctx.translate(-Math.round(G.cam.x), -Math.round(G.cam.y));
+  ctx.translate(w / 2 + sx, h / 2 + sy); ctx.scale(VIEW, VIEW); ctx.translate(-snap(G.cam.x), -snap(G.cam.y));
   const vx0 = G.cam.x - w / 2 / VIEW - 60, vx1 = G.cam.x + w / 2 / VIEW + 60, vy0 = G.cam.y - h / 2 / VIEW - 80, vy1 = G.cam.y + h / 2 / VIEW + 80;
   const onScreen = (x, y, m) => x > vx0 - m && x < vx1 + m && y > vy0 - m && y < vy1 + m;
   const T = G.map.T;
@@ -1841,6 +1849,8 @@ function drawBushes(list) {
   for (const o of info) { ctx.globalAlpha = o.a; ctx.drawImage(A.bush[o.b.v], o.x, o.y, 54, 66); }
   ctx.globalAlpha = 1;
 }
+let fogSpr = null;
+function fogSprite() { if (fogSpr) return fogSpr; const c = artCv(128, 128), x = c.getContext('2d'), g = x.createRadialGradient(64, 64, 0, 64, 64, 64); g.addColorStop(0, 'rgba(190,200,230,.16)'); g.addColorStop(1, 'rgba(190,200,230,0)'); x.fillStyle = g; x.fillRect(0, 0, 128, 128); return fogSpr = c; }
 const WEATHER = { petals: 34, dust: 50, snow: 110, embers: 60, fog: 9 };
 function drawAtmos(w, h) {
   const T = G.map.T, now = performance.now(), dt = Math.min(.05, (now - (G.wlt || now)) / 1000); G.wlt = now;
@@ -1866,7 +1876,7 @@ function drawAtmos(w, h) {
     else if (kind === 'petals') { ctx.fillStyle = p.s > 1 ? '#ffb0c8' : '#fff0f4'; ctx.fillRect(p.x, p.y, z * 2, z); ctx.fillRect(p.x + (Math.sin(p.ph * 4) > 0 ? z : 0), p.y - z, z, z); }
     else if (kind === 'dust') { ctx.fillStyle = 'rgba(255,236,190,.55)'; ctx.fillRect(p.x, p.y, z * 3 * p.s, z * .7); }
     else if (kind === 'embers') { ctx.fillStyle = Math.sin(p.ph * 8) > 0 ? '#ffb040' : '#ff5a1a'; ctx.globalAlpha = .85; ctx.fillRect(p.x, p.y, z * p.s, z * p.s); ctx.globalAlpha = 1; }
-    else { const r = 160 * p.s * VIEW, g = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, r); g.addColorStop(0, 'rgba(190,200,230,.16)'); g.addColorStop(1, 'rgba(190,200,230,0)'); ctx.fillStyle = g; ctx.fillRect(p.x - r, p.y - r, r * 2, r * 2); }
+    else { const r = 160 * p.s * VIEW; ctx.drawImage(fogSprite(), p.x - r, p.y - r, r * 2, r * 2); }
   }
 }
 function drawPowerBox(b) {
@@ -1889,7 +1899,7 @@ function drawFighter(f) {
   const frame = f.moving ? (Math.floor(f.anim) % 4) : (Math.floor(G.t * 2 + f.x) % 2 ? 4 : 0);
   const s = sprite(L, frame, f.hitT > 0.06);
   const z = 3; const dw = s.width * z, dh = s.height * z;
-  ctx.save(); ctx.translate(Math.round(f.x), Math.round(f.y + PAD * z)); if (f.facing < 0) ctx.scale(-1, 1);
+  ctx.save(); ctx.translate(snap(f.x), snap(f.y + PAD * z)); if (f.facing < 0) ctx.scale(-1, 1);
   ctx.drawImage(s, -dw / 2, -dh, dw, dh);
   if (f.swingT > 0) { const o = (0.18 - f.swingT) * 70; ctx.fillStyle = '#120c18'; ctx.fillRect(dw / 2 - 14 + o, -dh * 0.5 - 2, 16, 14); ctx.fillStyle = L.skin; ctx.fillRect(dw / 2 - 12 + o, -dh * 0.5, 12, 10); }
   ctx.restore();
@@ -1901,9 +1911,12 @@ function drawFighter(f) {
 function drawBars(f) {
   const y = f.y - 84, w = 60;
   ctx.fillStyle = '#120c18'; ctx.fillRect(f.x - w / 2 - 2, y - 2, w + 4, 11);
+  const hp = clamp(f.hp / f.maxHp, 0, 1); f.hpShow = f.hpShow === undefined ? hp : f.hpShow; f.hpTrail = f.hpTrail === undefined ? hp : f.hpTrail;
+  f.hpShow += (hp - f.hpShow) * .35; if (hp > f.hpTrail) f.hpTrail = hp; else if (f.hitT <= 0) f.hpTrail += (hp - f.hpTrail) * .08;
   ctx.fillStyle = '#3a1a1a'; ctx.fillRect(f.x - w / 2, y, w, 7);
-  ctx.fillStyle = f === G.me ? '#3ad06a' : '#e83a3a'; ctx.fillRect(f.x - w / 2, y, w * clamp(f.hp / f.maxHp, 0, 1), 7);
-  ctx.fillStyle = 'rgba(255,255,255,.35)'; ctx.fillRect(f.x - w / 2, y, w * clamp(f.hp / f.maxHp, 0, 1), 2);
+  ctx.fillStyle = '#f4e6d0'; ctx.fillRect(f.x - w / 2, y, w * f.hpTrail, 7);
+  ctx.fillStyle = f === G.me ? '#3ad06a' : '#e83a3a'; ctx.fillRect(f.x - w / 2, y, w * f.hpShow, 7);
+  ctx.fillStyle = 'rgba(255,255,255,.35)'; ctx.fillRect(f.x - w / 2, y, w * f.hpShow, 2);
   if (f === G.me) { // ammo, like Brawl Stars
     for (let i = 0; i < AMMO_MAX; i++) { const sx = f.x - w / 2 + i * (w / AMMO_MAX + 0.7); ctx.fillStyle = '#120c18'; ctx.fillRect(sx - 1, y + 10, w / AMMO_MAX - 1, 7); ctx.fillStyle = '#4a3418'; ctx.fillRect(sx, y + 11, w / AMMO_MAX - 3, 5); const fill = i < f.ammo ? 1 : i === f.ammo ? f.ammoT / AMMO_RELOAD : 0; ctx.fillStyle = i < f.ammo ? '#ffa21a' : '#a0642a'; ctx.fillRect(sx, y + 11, (w / AMMO_MAX - 3) * fill, 5); }
   }
@@ -2067,12 +2080,21 @@ const endT = e => {
 $('#touch').addEventListener('touchend', endT); $('#touch').addEventListener('touchcancel', endT);
 
 /* ================= LOOP ================= */
-function resize() { const d = devicePixelRatio || 1; cv.width = innerWidth * d; cv.height = innerHeight * d; }
+let QUAL = 1; // drops automatically if the device can't keep up
+const DPRF = () => Math.max(1, Math.min(devicePixelRatio || 1, 2) * QUAL);
+function resize() { const d = DPRF(); cv.width = Math.round(innerWidth * d); cv.height = Math.round(innerHeight * d); }
 addEventListener('resize', resize); resize();
 let last = performance.now();
+let frameAvg = 16, slowFrames = 0;
 function loop(now) {
-  const dt = Math.min(0.05, (now - last) / 1000); last = now;
-  if (G) { update(dt); render(); }
+  const raw = (now - last) / 1000, dt = Math.min(0.1, raw); last = now;
+  if (G) {
+    let left = dt; while (left > 1e-6) { const st = Math.min(left, 1 / 60); update(st); left -= st; }
+    if (G) { updateHud(); render(); }
+    // if the device keeps missing frames, render fewer pixels (the art is pixelated anyway)
+    frameAvg += (raw * 1000 - frameAvg) * .05;
+    if (frameAvg > 24 && QUAL > .5 && DPRF() > 1) { if (++slowFrames > 90) { QUAL = Math.max(.5, QUAL - .25); resize(); slowFrames = 0; frameAvg = 16; } } else slowFrames = 0;
+  }
   else if (screen === 'lobby' || ['shop', 'powers', 'skins', 'pass'].includes(screen)) drawLobby(dt);
   requestAnimationFrame(loop);
 }
