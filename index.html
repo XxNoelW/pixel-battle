@@ -1027,7 +1027,7 @@ setMuted(muted);
 
 function makeFighter(isBot, name, look, powers, mods) {
   const baseHp = 3200 * mods.hp;
-  return { isBot, name, look, powers, x: 0, y: 0, r: 18, hp: baseHp, maxHp: baseHp, baseHp, dmgMul: mods.dmg, armor: mods.armor, alive: true, cds: {}, facing: 1, anim: 0, moving: false, kills: 0, cubes: 0, hitT: 0, lastCombat: 0, slowT: 0, stunT: 0, shieldT: 0, dashT: 0, dashDir: [0, 0], dashHit: new Set(), swingT: 0,
+  return { isBot, name, look, powers, x: 0, y: 0, r: 18, hp: baseHp, maxHp: baseHp, baseHp, dmgMul: mods.dmg, armor: mods.armor, alive: true, cds: {}, facing: 1, anim: 0, moving: false, kills: 0, cubes: 0, hitT: 0, lastCombat: 0, slowT: 0, stunT: 0, shieldT: 0, dashT: 0, dashDir: [0, 0], dashHit: new Set(), swingT: 0, faceT: 0,
     ammo: AMMO_MAX, ammoT: 0, sup: 0, lastDir: [1, 0], streak: 0, lastKillT: -99, emptyT: 0, vx0: 0, vy0: 0,
     ai: { t: 0, target: null, strafe: Math.random() < .5 ? 1 : -1, wander: [0, 0], react: rand(0.15, 0.4), err: rand(0.05, 0.25), dodge: 0.4, dodgeT: 0, dodgeDir: [0, 0] }, inBush: false, kb: [0, 0], place: 0 };
 }
@@ -1290,7 +1290,10 @@ function startMatch() {
     fighters.push(b);
   }
   fighters.sort(() => Math.random() - .5).forEach((f, i) => { f.x = map.spawns[i][0]; f.y = map.spawns[i][1]; f.lastDir = [W / 2 - f.x, H / 2 - f.y].map(v => v / 1020); });
-  G = { map, fighters, me, projs: [], fx: [], zones: [], pickups: [], texts: [], t: -3, zoneR: 1800, zoneMin: 160, over: false, cam: { x: me.x, y: me.y }, shake: 0, aim: null, slowmo: 0, banner: null, lastBeep: 4 };
+  G = { map, fighters, me, projs: [], fx: [], zones: [], pickups: [], texts: [], t: -3, zoneR: 1800, zoneMin: 160, over: false, cam: { x: me.x, y: me.y }, shake: 0, aim: null, slowmo: 0, banner: null, lastBeep: 4, atkBuf: 0, castBuf: null };
+  // build every fighter's sprites during the countdown, so the fight never stalls to draw one
+  G.warm = []; for (const f of fighters) for (let fr = 0; fr < 5; fr++) G.warm.push([f.look, fr, false], [f.look, fr, true]);
+  G.miniBase = null;
   show('hud');
   document.body.classList.toggle('touch', isTouch);
   document.body.classList.add('ingame');
@@ -1404,6 +1407,22 @@ function canCast(f, slot) {
   if (id === 'punch') return f.ammo >= 1 && (f.cds.punch || 0) <= 0;
   return (f.cds[id] || 0) <= 0;
 }
+// seconds until a slot can be used again (99 = not soon)
+function waitLeft(f, slot) {
+  const id = slotId(f, slot); if (!id) return 99;
+  let w = f.stunT;
+  if (id === 'super') return f.sup >= 1 ? w : 99;
+  if (id === 'punch') { w = Math.max(w, f.cds.punch || 0); if (f.ammo < 1) w = Math.max(w, AMMO_RELOAD - f.ammoT); return w; }
+  return Math.max(w, f.cds[id] || 0);
+}
+const BUF_T = 0.3; // how long an early press is remembered
+// player's cast: if the power is almost ready, remember the press instead of dropping it
+function playerCast(slot, ax, ay, dir) {
+  const me = G.me;
+  if (cast(me, slot, ax, ay)) { if (G.castBuf && G.castBuf.slot === slot) G.castBuf = null; return; }
+  if (G.t > -BUF_T && waitLeft(me, slot) <= BUF_T) G.castBuf = { slot, t: BUF_T + 0.05, dir };
+  else if (slot !== 0) sfx('empty');
+}
 function cast(f, slot, ax, ay) {
   if (!canCast(f, slot)) { if (f === G.me && slot === 0 && f.ammo < 1 && f.emptyT <= 0) { sfx('empty'); f.emptyT = .35; } return false; }
   const id = slotId(f, slot), p = powInfo(id);
@@ -1412,7 +1431,7 @@ function cast(f, slot, ax, ay) {
   else f.cds[id] = p.cd;
   let dx = ax - f.x, dy = ay - f.y; const d = Math.hypot(dx, dy) || 1; dx /= d; dy /= d;
   if (Math.abs(dx) > 0.1) f.facing = dx > 0 ? 1 : -1;
-  f.lastCombat = G.t; f.swingT = 0.18;
+  f.lastCombat = G.t; f.swingT = 0.18; f.faceT = 0.4; // keep facing the shot for a moment, no flip-flop while strafing
   const clampPt = r => { const dd = Math.min(d, r); return [f.x + dx * dd, f.y + dy * dd]; };
   const enemies = G.fighters.filter(o => o !== f && o.alive);
   const S_ = (n, v) => sfx(n, v || 1, f.x, f.y);
@@ -1471,6 +1490,7 @@ function hitBox(b, dmg) {
 function updateFighter(f, dt) {
   if (!f.alive) return;
   for (const k in f.cds) f.cds[k] = Math.max(0, f.cds[k] - dt);
+  f.faceT = Math.max(0, (f.faceT || 0) - dt);
   f.hitT = Math.max(0, f.hitT - dt); f.slowT = Math.max(0, f.slowT - dt); f.stunT = Math.max(0, f.stunT - dt); f.shieldT = Math.max(0, f.shieldT - dt); f.swingT = Math.max(0, f.swingT - dt); f.emptyT = Math.max(0, f.emptyT - dt);
   if (f.ammo < AMMO_MAX) { f.ammoT += dt; if (f.ammoT >= AMMO_RELOAD) { f.ammo++; f.ammoT = 0; } } else f.ammoT = 0;
   let mx = 0, my = 0;
@@ -1484,16 +1504,16 @@ function updateFighter(f, dt) {
   else { const k = 1 - Math.exp(-(f === G.me ? 22 : 10) * dt); f.iv[0] += (mx * spd - f.iv[0]) * k; f.iv[1] += (my * spd - f.iv[1]) * k; }
   if (f.dashT > 0 || f.stunT > 0) f.iv[0] = f.iv[1] = 0;
   let dx = f.iv[0] * dt, dy = f.iv[1] * dt;
-  if (f.pool === 'lava' && G.t > 0) { f.lavaT = (f.lavaT || 0) + dt; if (f.lavaT > 0.5) { f.lavaT = 0; damage(f, f.maxHp * 0.05, null, true); f.lastCombat = G.t; } if (Math.random() < .3) G.fx.push({ x: f.x + rand(-14, 14), y: f.y - rand(0, 20), vx: rand(-20, 20), vy: -rand(60, 140), t: 0, life: .5, col: pick(['#ff6a1a', '#ffd040']), sz: 6, g: 0 }); }
-  if (f.pool === 'mud' && f.moving && Math.random() < .15) G.fx.push({ x: f.x + rand(-10, 10), y: f.y, vx: rand(-30, 30), vy: -rand(30, 80), t: 0, life: .35, col: '#5a4028', sz: 6, g: 300 });
+  if (f.pool === 'lava' && G.t > 0) { f.lavaT = (f.lavaT || 0) + dt; if (f.lavaT > 0.5) { f.lavaT = 0; damage(f, f.maxHp * 0.05, null, true); f.lastCombat = G.t; } if (Math.random() < 18 * dt) G.fx.push({ x: f.x + rand(-14, 14), y: f.y - rand(0, 20), vx: rand(-20, 20), vy: -rand(60, 140), t: 0, life: .5, col: pick(['#ff6a1a', '#ffd040']), sz: 6, g: 0 }); }
+  if (f.pool === 'mud' && f.moving && Math.random() < 9 * dt) G.fx.push({ x: f.x + rand(-10, 10), y: f.y, vx: rand(-30, 30), vy: -rand(30, 80), t: 0, life: .35, col: '#5a4028', sz: 6, g: 300 });
   if (f.dashT > 0) {
     f.dashT -= dt; dx = f.dashDir[0] * 1150 * dt; dy = f.dashDir[1] * 1150 * dt;
     for (const o of G.fighters) if (o !== f && o.alive && !f.dashHit.has(o) && Math.hypot(o.x - f.x, o.y - f.y) < 46) { f.dashHit.add(o); damage(o, POW.dash.dmg, f); o.kb = [f.dashDir[0] * 300, f.dashDir[1] * 300]; }
-    if (Math.random() < .7) G.fx.push({ x: f.x + rand(-8, 8), y: f.y - rand(0, 40), vx: 0, vy: 0, t: 0, life: .25, col: '#ffffff', sz: 6, g: 0 });
+    if (Math.random() < 42 * dt) G.fx.push({ x: f.x + rand(-8, 8), y: f.y - rand(0, 40), vx: 0, vy: 0, t: 0, life: .25, col: '#ffffff', sz: 6, g: 0 });
   }
   dx += f.kb[0] * dt; dy += f.kb[1] * dt; f.kb[0] *= Math.pow(0.002, dt); f.kb[1] *= Math.pow(0.002, dt);
   f.moving = ml > 0.1 || f.dashT > 0;
-  if (ml > 0.1) { f.lastDir = [mx / Math.hypot(mx, my), my / Math.hypot(mx, my)]; if (Math.abs(mx) > (f.isBot ? .35 : .1) && f.swingT <= 0) f.facing = mx > 0 ? 1 : -1; }
+  if (ml > 0.1) { f.lastDir = [mx / Math.hypot(mx, my), my / Math.hypot(mx, my)]; if (Math.abs(mx) > (f.isBot ? .35 : .1) && f.faceT <= 0) f.facing = mx > 0 ? 1 : -1; }
   if (f.moving) f.anim += dt * 9 * clamp(Math.hypot(f.iv[0], f.iv[1]) / 235, .5, 1.3);
   moveCircle(f, dx, dy);
   f.inBush = inBush(f.x, f.y);
@@ -1507,8 +1527,9 @@ function playerInput() {
   else {
     if (keys.KeyA || keys.ArrowLeft) mx -= 1; if (keys.KeyD || keys.ArrowRight) mx += 1; if (keys.KeyW || keys.ArrowUp) my -= 1; if (keys.KeyS || keys.ArrowDown) my += 1;
     const [wx, wy] = screenToWorld(mouse.x, mouse.y);
-    if (G.t > 0 && !G.over && mouse.down) cast(me, 0, wx, wy);
-    if (!me.moving && me.swingT <= 0) me.facing = wx > me.x ? 1 : -1;
+    // a click is remembered for a moment, so a quick tap during the attack cooldown or reload still fires
+    if (G.t > 0 && !G.over && (mouse.down || G.atkBuf > 0) && cast(me, 0, wx, wy)) G.atkBuf = 0;
+    if (!me.moving && me.faceT <= 0) me.facing = wx > me.x ? 1 : -1;
   }
   return [mx, my];
 }
@@ -1587,7 +1608,7 @@ function updateProjs(dt) {
       p.tick -= dt;
       for (const o of G.fighters) if (o !== p.o && o.alive) { const dx = p.x - o.x, dy = p.y + 16 - o.y, d = Math.hypot(dx, dy); if (d < 170) { o.kb = [dx / (d || 1) * 260, dy / (d || 1) * 260]; if (p.tick <= 0 && d < 90) damage(o, p.dmg, p.o); } }
       if (p.tick <= 0) p.tick = 0.25;
-      if (Math.random() < .6) G.fx.push({ x: p.x + rand(-40, 40), y: p.y + rand(-40, 40), vx: 0, vy: 0, t: 0, life: .3, col: '#c070ff', sz: 4, g: 0, to: p });
+      if (Math.random() < 36 * dt) G.fx.push({ x: p.x + rand(-40, 40), y: p.y + rand(-40, 40), vx: 0, vy: 0, t: 0, life: .3, col: '#c070ff', sz: 4, g: 0, to: p });
     } else if (!dead) {
       for (const o of G.fighters) {
         if (o === p.o || !o.alive) continue;
@@ -1600,8 +1621,9 @@ function updateProjs(dt) {
       }
       if (!dead) for (const b of G.map.boxes) if (b.hp > 0 && Math.hypot(b.x - p.x, b.y - p.y - 16) < 24 + p.r) { if (p.pierce) { if (p.hit.has(b)) continue; p.hit.add(b); } hitBox(b, p.kind === 'wave' ? 9999 : p.dmg * p.o.dmgMul); if (!p.pierce) { dead = true; break; } }
     }
-    if (p.kind === 'fire' && Math.random() < .8) G.fx.push({ x: p.x, y: p.y, vx: rand(-30, 30), vy: rand(-60, 0), t: 0, life: .3, col: pick(['#ff7a1a', '#ffd84a', '#ff3a1a']), sz: rand(3, 7), g: 0 });
-    if (p.kind === 'wave') for (let k = 0; k < 3; k++) G.fx.push({ x: p.x + rand(-30, 30), y: p.y + rand(-30, 30), vx: 0, vy: 0, t: 0, life: .3, col: pick(['#ff4a8a', '#ffd84a', '#3ad0ff', '#6aff6a']), sz: rand(5, 9), g: 0 });
+    // trail particles per second (not per frame), so fast screens don't get swamped
+    if (p.kind === 'fire' && Math.random() < 48 * dt) G.fx.push({ x: p.x, y: p.y, vx: rand(-30, 30), vy: rand(-60, 0), t: 0, life: .3, col: pick(['#ff7a1a', '#ffd84a', '#ff3a1a']), sz: rand(3, 7), g: 0 });
+    if (p.kind === 'wave') for (let k = Math.floor(180 * dt + Math.random()); k > 0; k--) G.fx.push({ x: p.x + rand(-30, 30), y: p.y + rand(-30, 30), vx: 0, vy: 0, t: 0, life: .3, col: pick(['#ff4a8a', '#ffd84a', '#3ad0ff', '#6aff6a']), sz: rand(5, 9), g: 0 });
     if (dead) {
       if (p.boom) {
         for (const o of G.fighters) if (o !== p.o && o.alive && Math.hypot(o.x - p.x, o.y - 16 - p.y) < p.boom) damage(o, p.dmg * 0.3, p.o);
@@ -1630,7 +1652,7 @@ function updateZones(dt) {
     if (z.kind === 'poison') {
       z.dur -= dt; z.tick -= dt;
       if (z.tick <= 0) { z.tick = 0.5; for (const o of G.fighters) if (o !== z.o && o.alive && Math.hypot(o.x - z.x, o.y - z.y) < z.r + o.r * .5) damage(o, z.dmg, z.o); }
-      if (Math.random() < .5) G.fx.push({ x: z.x + rand(-z.r, z.r) * .8, y: z.y + rand(-z.r, z.r) * .6, vx: 0, vy: -20, t: 0, life: .6, col: pick(['#9aff3a', '#6ac020', '#c0ff70']), sz: rand(4, 9), g: 0 });
+      if (Math.random() < 30 * dt) G.fx.push({ x: z.x + rand(-z.r, z.r) * .8, y: z.y + rand(-z.r, z.r) * .6, vx: 0, vy: -20, t: 0, life: .6, col: pick(['#9aff3a', '#6ac020', '#c0ff70']), sz: rand(4, 9), g: 0 });
       if (z.dur <= 0) G.zones.splice(i, 1);
     }
   }
@@ -1643,13 +1665,20 @@ function update(dt) {
   else if (before < 0) sfx('go');
   const zs = clamp((G.t - 20) / 120, 0, 1);
   G.zoneR = 1800 - (1800 - G.zoneMin) * zs;
+  G.atkBuf = Math.max(0, G.atkBuf - dt);
+  // a power pressed a split second too early fires as soon as it is ready
+  if (G.castBuf) {
+    const b = G.castBuf; b.t -= dt; let ok = false;
+    if (G.me.alive && !G.over && G.t > 0) { const [ax, ay] = b.dir ? aimPoint(G.me, b.slot, b.dir[0], b.dir[1], b.dir[2]) : screenToWorld(mouse.x, mouse.y); ok = cast(G.me, b.slot, ax, ay); }
+    if (ok || b.t <= 0 || G.over) G.castBuf = null;
+  }
   for (const f of G.fighters) { f.px0 = f.x; f.py0 = f.y; }
   for (const f of G.fighters) updateFighter(f, dt);
   for (const f of G.fighters) { f.vx0 = (f.x - f.px0) / dt; f.vy0 = (f.y - f.py0) / dt; }
   updateProjs(dt); updateZones(dt);
   for (const p of G.pickups) p.t += dt;
   for (const b of G.map.boxes) b.hitT = Math.max(0, b.hitT - dt);
-  G.map.boxes = G.map.boxes.filter(b => b.hp > 0);
+  if (G.map.boxes.some(b => b.hp <= 0)) G.map.boxes = G.map.boxes.filter(b => b.hp > 0);
   for (let i = G.fx.length - 1; i >= 0; i--) { const e = G.fx[i]; e.t += dt; if (e.vx !== undefined) { if (e.to) { e.x += (e.to.x - e.x) * dt * 6; e.y += (e.to.y - e.y) * dt * 6; } else { e.x += e.vx * dt; e.y += e.vy * dt; e.vy += (e.g || 0) * dt; } } if (e.t > e.life) G.fx.splice(i, 1); }
   for (let i = G.texts.length - 1; i >= 0; i--) { const t = G.texts[i]; t.t += dt; t.y -= 40 * dt; if (t.t > .8) G.texts.splice(i, 1); }
   if (G.banner) { G.banner.t -= dt; if (G.banner.t <= 0) G.banner = null; }
@@ -1683,7 +1712,7 @@ function updateHud() {
   else if (G.t < 0) html = Math.ceil(-G.t) + '<small>' + (isTouch ? 'Drag a button to aim, let go to fire' : 'Aim with the mouse · click to attack · hold Q / E, let go to fire · Space for Super') + '</small>';
   else if (G.t < 0.8) html = 'FIGHT!';
   else if (G.banner) html = G.banner.txt;
-  if (bm.innerHTML !== html) bm.innerHTML = html;
+  if (bm._h !== html) { bm._h = html; bm.innerHTML = html; } // compare with our own copy: reading innerHTML every frame is slow
   G.ui.forEach((ui, i) => {
     if (!ui.id) return;
     let cd = 0, txt = '';
@@ -1693,11 +1722,11 @@ function updateHud() {
     [ui.ov, ui.tov].forEach(ov => { if (!ov) return; if ((cd <= 0) !== ov.classList.contains('hidden')) ov.classList.toggle('hidden', cd <= 0); if (cd > 0 && ov.textContent !== txt) ov.textContent = txt; });
   });
   const info = '<span class="cur">⚔ ' + me.kills + ' KO</span><span class="cur" style="color:#6aff9a">▲ ' + me.cubes + ' cubes</span>';
-  if ($('#hudInfo').innerHTML !== info) $('#hudInfo').innerHTML = info;
+  const hi = HUDC['#hudInfo'] || (HUDC['#hudInfo'] = $('#hudInfo')); if (hi._h !== info) { hi._h = info; hi.innerHTML = info; }
 }
 
 /* ---- render ---- */
-let VIEW = 1;
+let VIEW = 1, RDT = 1 / 60; // RDT: real time of the last frame, for frame-rate independent easing
 let PXK = 1; const snap = v => Math.round(v * PXK) / PXK;
 function screenToWorld(sx, sy) { return [(sx - innerWidth / 2) / VIEW + G.cam.x, (sy - innerHeight / 2) / VIEW + G.cam.y]; }
 function render() {
@@ -1912,7 +1941,7 @@ function drawBars(f) {
   const y = f.y - 84, w = 60;
   ctx.fillStyle = '#120c18'; ctx.fillRect(f.x - w / 2 - 2, y - 2, w + 4, 11);
   const hp = clamp(f.hp / f.maxHp, 0, 1); f.hpShow = f.hpShow === undefined ? hp : f.hpShow; f.hpTrail = f.hpTrail === undefined ? hp : f.hpTrail;
-  f.hpShow += (hp - f.hpShow) * .35; if (hp > f.hpTrail) f.hpTrail = hp; else if (f.hitT <= 0) f.hpTrail += (hp - f.hpTrail) * .08;
+  f.hpShow += (hp - f.hpShow) * (1 - Math.exp(-26 * RDT)); if (hp > f.hpTrail) f.hpTrail = hp; else if (f.hitT <= 0) f.hpTrail += (hp - f.hpTrail) * (1 - Math.exp(-5 * RDT));
   ctx.fillStyle = '#3a1a1a'; ctx.fillRect(f.x - w / 2, y, w, 7);
   ctx.fillStyle = '#f4e6d0'; ctx.fillRect(f.x - w / 2, y, w * f.hpTrail, 7);
   ctx.fillStyle = f === G.me ? '#3ad06a' : '#e83a3a'; ctx.fillRect(f.x - w / 2, y, w * f.hpShow, 7);
@@ -1955,10 +1984,17 @@ function drawFx(e) {
 }
 function drawMini() {
   const m = $('#mini'), x = m.getContext('2d'), s = m.width / W;
-  const T = G.map.T; x.clearRect(0, 0, m.width, m.height); x.fillStyle = T.mini; x.fillRect(0, 0, m.width, m.height);
-  x.fillStyle = shade(T.bush.m, .1); for (const b of G.map.bushes) x.fillRect(b.x * s, b.y * s, Math.ceil(TILE * s), Math.ceil(TILE * s));
-  x.fillStyle = { water: '#2a7ad0', ice: '#8ad0f0', mud: '#5a4028', lava: '#ff6a1a' }[T.pool]; for (const w of G.map.water) x.fillRect(w.x * s, w.y * s, Math.max(1, w.w * s), Math.max(1, w.h * s));
-  x.fillStyle = T.wall.side; for (const w of G.map.walls) x.fillRect(w.x * s, w.y * s, Math.max(1, w.w * s), Math.max(1, w.h * s));
+  const T = G.map.T;
+  // the map itself never changes during a match: draw it once, then reuse it every frame
+  if (!G.miniBase || G.miniBase.width !== m.width || G.miniBase.height !== m.height) {
+    const c = artCv(m.width, m.height), b = c.getContext('2d');
+    b.fillStyle = T.mini; b.fillRect(0, 0, m.width, m.height);
+    b.fillStyle = shade(T.bush.m, .1); for (const bu of G.map.bushes) b.fillRect(bu.x * s, bu.y * s, Math.ceil(TILE * s), Math.ceil(TILE * s));
+    b.fillStyle = { water: '#2a7ad0', ice: '#8ad0f0', mud: '#5a4028', lava: '#ff6a1a' }[T.pool]; for (const w of G.map.water) b.fillRect(w.x * s, w.y * s, Math.max(1, w.w * s), Math.max(1, w.h * s));
+    b.fillStyle = T.wall.side; for (const w of G.map.walls) b.fillRect(w.x * s, w.y * s, Math.max(1, w.w * s), Math.max(1, w.h * s));
+    G.miniBase = c;
+  }
+  x.clearRect(0, 0, m.width, m.height); x.drawImage(G.miniBase, 0, 0);
   x.strokeStyle = '#c070ff'; x.lineWidth = 2; x.beginPath(); x.arc(W / 2 * s, H / 2 * s, G.zoneR * s, 0, 7); x.stroke();
   for (const f of G.fighters) if (f.alive && (f === G.me || (visibleToMe(f) && Math.hypot(f.x - G.me.x, f.y - G.me.y) < 700))) { x.fillStyle = f === G.me ? '#3ad0ff' : '#ff4a4a'; x.fillRect(f.x * s - 3, f.y * s - 3, 6, 6); }
 }
@@ -2002,7 +2038,7 @@ const KEY_SLOT = { KeyQ: 1, KeyE: 2, Space: 3, KeyR: 3, KeyF: 3 };
 function aimStart(slot) { if (!G || G.over || !slotId(G.me, slot)) return; if (!G.aim) G.aim = { slot, desk: true }; }
 function aimRelease(slot) {
   if (!G || !G.aim || G.aim.slot !== slot) return; G.aim = null;
-  if (G.over) return; const [wx, wy] = screenToWorld(mouse.x, mouse.y); cast(G.me, slot, wx, wy);
+  if (G.over) return; const [wx, wy] = screenToWorld(mouse.x, mouse.y); playerCast(slot, wx, wy);
 }
 addEventListener('keydown', e => {
   if (e.target && e.target.tagName === 'INPUT') return;
@@ -2013,7 +2049,7 @@ addEventListener('keydown', e => {
 addEventListener('keyup', e => { keys[e.code] = false; if (G && KEY_SLOT[e.code] !== undefined) aimRelease(KEY_SLOT[e.code]); });
 addEventListener('blur', () => { for (const k in keys) keys[k] = false; mouse.down = false; if (G) G.aim = null; });
 addEventListener('mousemove', e => { mouse.x = e.clientX; mouse.y = e.clientY; });
-cv.addEventListener('mousedown', e => { audio(); if (e.button === 0) mouse.down = true; if (e.button === 2) aimStart(1); });
+cv.addEventListener('mousedown', e => { audio(); mouse.x = e.clientX; mouse.y = e.clientY; if (e.button === 0) { mouse.down = true; if (G) G.atkBuf = BUF_T; } if (e.button === 2) aimStart(1); });
 addEventListener('mouseup', e => { if (e.button === 0) mouse.down = false; if (e.button === 2) aimRelease(1); });
 cv.addEventListener('contextmenu', e => e.preventDefault());
 $('#hud').addEventListener('contextmenu', e => e.preventDefault());
@@ -2073,7 +2109,7 @@ const endT = e => {
       let dx = a.dx, dy = a.dy, mag = a.mag;
       if (!a.out) { dx = me.lastDir[0]; dy = me.lastDir[1]; mag = 0.6; } // quick tap: straight ahead
       const [ax, ay] = aimPoint(me, a.slot, dx, dy, mag);
-      cast(me, a.slot, ax, ay);
+      playerCast(a.slot, ax, ay, [dx, dy, mag]);
     }
   }
 };
@@ -2087,8 +2123,10 @@ addEventListener('resize', resize); resize();
 let last = performance.now();
 let frameAvg = 16, slowFrames = 0;
 function loop(now) {
-  const raw = (now - last) / 1000, dt = Math.min(0.1, raw); last = now;
+  const raw = (now - last) / 1000, dt = Math.min(0.1, raw); last = now; RDT = dt;
   if (G) {
+    // pre-build sprites a few at a time (about 4 ms per frame) while the countdown runs
+    if (G.warm && G.warm.length) { const t0 = performance.now(); while (G.warm.length && (performance.now() - t0 < 4 || G.t > -0.5)) { const [L, fr, wh] = G.warm.pop(); sprite(L, fr, wh); } }
     let left = dt; while (left > 1e-6) { const st = Math.min(left, 1 / 60); update(st); left -= st; }
     if (G) { updateHud(); render(); }
     // if the device keeps missing frames, render fewer pixels (the art is pixelated anyway)
