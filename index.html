@@ -93,13 +93,20 @@ canvas{image-rendering:pixelated;image-rendering:crisp-edges;display:block}
 #mapBtn small,#modeBtn small{font-size:11px;opacity:.85;letter-spacing:1px}#mapBtn b,#modeBtn b{font-size:17px;white-space:nowrap}
 #bigMsg .mapTitle{font-size:.8em}#bigMsg small{white-space:normal;max-width:min(560px,90vw)}
 @keyframes shine{0%,60%{left:-60px}100%{left:280px}}
-#eqPowers{position:absolute;left:24px;bottom:22px;display:flex;gap:12px;align-items:flex-end;flex-wrap:wrap;width:260px;z-index:2}
-#eqPowers .lbl{font-size:13px;width:100%;margin-bottom:4px;text-shadow:2px 2px 0 var(--ink)}
+#eqPowers{position:absolute;left:24px;bottom:22px;display:grid;grid-template-columns:repeat(3,auto);gap:8px 10px;align-items:start;width:auto;z-index:2;padding:6px 10px 10px;background:rgba(20,16,32,.82);box-shadow:var(--thin)}
+#eqPowers .lbl{font-size:11px;font-weight:700;letter-spacing:2px;color:#ffe9a0;grid-column:1/-1;text-shadow:2px 2px 0 var(--ink)}
+#eqPowers .slot{width:56px;height:56px}#eqPowers .slot canvas{width:40px;height:40px}
+.eqs{display:flex;flex-direction:column;align-items:center;gap:7px;width:66px}
+.eqs small{font-size:10px;font-weight:700;color:#d6cbe4;max-width:66px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-shadow:1px 1px 0 var(--ink)}
+@media (max-height:760px){.eqs small{display:none}.eqs{width:auto}}
+.eqs .slot{transition:transform .08s steps(2)}.eqs .slot:hover{transform:translateY(-3px);filter:brightness(1.2)}
 .slot{width:64px;height:64px;background:#120e18;box-shadow:var(--inset);position:relative;display:flex;align-items:center;justify-content:center}
 .slot canvas{width:46px;height:46px}
 .slot .k{position:absolute;right:-7px;bottom:-9px;font-size:11px;font-weight:700;padding:0 4px;background:#f3ead7;color:#1c1729;box-shadow:0 0 0 2px var(--ink)}
 .slot.empty::after{content:'+';font-size:28px;color:#4a3f66}
-#stats{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);font-size:14px;color:#e4dccb;text-align:center;z-index:2;text-shadow:2px 2px 0 var(--ink)}
+#stats{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);display:flex;gap:10px;z-index:2;white-space:nowrap}
+#stats span{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 10px;font-size:13px;font-weight:700;color:#d6cbe4;background:rgba(20,16,32,.88);box-shadow:var(--thin);text-shadow:2px 2px 0 var(--ink)}
+#stats b{font-size:15px;color:#ffe08a}
 
 /* ---------- panel screens ---------- */
 .panelScr{background:rgba(8,6,14,.8);display:flex;align-items:center;justify-content:center;padding:20px;z-index:20}
@@ -128,8 +135,17 @@ canvas{image-rendering:pixelated;image-rendering:crisp-edges;display:block}
 @keyframes float{50%{transform:translateY(-4px)}}
 .boxcard .ds{font-size:12px;color:#d6cbe4;text-align:center;line-height:1.3}
 .pwgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:16px}
-.pw{background:var(--panel2);box-shadow:var(--thin);padding:12px;display:flex;gap:12px;align-items:flex-start}
+.pw{position:relative;background:var(--panel2);box-shadow:var(--thin);padding:12px;display:flex;gap:12px;align-items:flex-start;transition:transform .08s steps(2),filter .08s steps(2)}
+.pw:hover{transform:translateY(-3px);filter:brightness(1.1)}
 .pw.owned{box-shadow:0 0 0 3px var(--ink),inset 0 0 0 2px #3a9a3a}
+.pw.eq{box-shadow:0 0 0 3px var(--ink),inset 0 0 0 3px #ffd84a;background:radial-gradient(ellipse at 15% 20%,rgba(255,216,74,.14),transparent 60%),var(--panel2)}
+.pw .eqb{position:absolute;top:-10px;right:10px;font-size:11px;font-weight:700;padding:1px 6px;color:#2a1606;background:#ffd84a;box-shadow:0 0 0 2px var(--ink)}
+.pw.lockd canvas{filter:saturate(.35) brightness(.8)}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:2px}
+.chip{font-size:11px;font-weight:700;padding:1px 6px;background:#0e0a16;box-shadow:0 0 0 2px var(--ink);color:#e4dccb}
+.chip em{font-style:normal;color:#a89cc0;margin-right:3px}
+.pbody,#passTrack,#modalBody,#resBox{scrollbar-width:thin;scrollbar-color:var(--fr2) #120e18}
+::-webkit-scrollbar{width:12px;height:12px}::-webkit-scrollbar-track{background:#120e18}::-webkit-scrollbar-thumb{background:var(--fr2);box-shadow:inset 0 0 0 2px var(--ink)}
 .pw canvas{width:58px;height:58px;flex:none;box-shadow:0 0 0 3px var(--ink)}
 .pw .in{flex:1;display:flex;flex-direction:column;gap:3px}
 .pw .nm{font-size:18px;font-weight:700;text-shadow:2px 2px 0 var(--ink)}
@@ -182,20 +198,31 @@ canvas{image-rendering:pixelated;image-rendering:crisp-edges;display:block}
 .nameIn:focus{box-shadow:0 0 0 3px var(--ink),inset 0 0 0 2px #ffd84a}
 /* HUD */
 #hud{pointer-events:none;z-index:17}
-#hudTop{position:absolute;top:14px;left:50%;transform:translateX(-50%);display:flex;gap:12px}
-#hudTop .cur{padding:0 12px}
-#feed{position:absolute;top:14px;right:14px;display:flex;flex-direction:column;gap:6px;align-items:flex-end}
-#feed div{font-size:14px;padding:3px 10px;background:rgba(20,14,24,.8);box-shadow:0 0 0 2px var(--fr2);text-shadow:2px 2px 0 var(--ink)}
-#hudPow{position:absolute;right:20px;bottom:22px;display:flex;gap:16px}
+#hudTop{position:absolute;top:20px;left:50%;transform:translateX(-50%);display:flex;gap:0;background:rgba(20,16,32,.9);box-shadow:var(--frame);white-space:nowrap}
+#hudTop .cur{padding:0 16px;height:38px;background:none;box-shadow:none}
+#hudTop .cur+.cur{border-left:3px solid var(--fr2)}
+#feed{position:absolute;top:66px;right:14px;display:flex;flex-direction:column;gap:6px;align-items:flex-end}
+#feed div{font-size:14px;padding:3px 10px 3px 12px;background:rgba(20,14,24,.85);box-shadow:0 0 0 2px var(--ink),inset 4px 0 0 var(--fr2);text-shadow:2px 2px 0 var(--ink);animation:fIn .25s steps(3);transition:opacity .4s steps(3),transform .4s steps(3)}
+#feed div.me{color:#ffd84a;box-shadow:0 0 0 2px var(--ink),inset 4px 0 0 #ffd84a}
+#feed div.out{opacity:0;transform:translateX(16px)}
+@keyframes fIn{from{opacity:0;transform:translateX(24px)}}
+#hudPow{position:absolute;right:20px;bottom:24px;display:flex;gap:16px}
 #hudPow .slot{width:76px;height:76px;overflow:visible}
 #hudPow .slot canvas{width:56px;height:56px}
-.cdov{position:absolute;inset:0;background:rgba(0,0,0,.7);display:flex;align-items:center;justify-content:center;font-size:20px;font-weight:700;text-shadow:2px 2px 0 #000}
-#hudInfo{position:absolute;left:14px;top:14px;font-size:14px;display:flex;flex-direction:column;gap:10px;align-items:flex-start}
-#hudInfo .cur{font-size:15px;height:32px;padding:0 10px}
+#hudPow .slot .k{right:auto;bottom:auto;left:-7px;top:-9px;z-index:3}
+.cdov{position:absolute;inset:0;background:conic-gradient(rgba(0,0,0,.74) calc(var(--p,1)*360deg),rgba(0,0,0,.28) 0);display:flex;align-items:center;justify-content:center;font-size:20px;font-weight:700;text-shadow:2px 2px 0 #000}
+.rdy{animation:rdy .45s steps(3)}
+@keyframes rdy{0%,100%{filter:none}40%{filter:brightness(1.8)}}
+#hudInfo{position:absolute;left:14px;top:14px;font-size:14px;display:flex;flex-direction:column;gap:10px;align-items:stretch}
+#hudInfo .cur{font-size:15px;height:32px;padding:0 10px;min-width:108px}
+#lowHp{position:absolute;inset:0;pointer-events:none;opacity:0;background:radial-gradient(ellipse at center,transparent 50%,rgba(210,20,40,.5) 100%);transition:opacity .3s steps(3)}
+#lowHp.on{opacity:1;animation:hb .9s steps(2) infinite}
+@keyframes hb{50%{opacity:.5}}
 #mini{position:absolute;left:14px;bottom:14px;width:150px;height:150px;box-shadow:var(--frame);margin:6px;background:rgba(0,0,0,.4)}
 #bigMsg{position:absolute;left:50%;top:32%;transform:translate(-50%,-50%);font-size:68px;font-weight:700;text-align:center;white-space:nowrap}
 #bigMsg small{display:inline-block;margin-top:10px;padding:3px 12px;font-size:17px;color:var(--txt);background:rgba(20,14,24,.8);box-shadow:0 0 0 2px var(--fr2);text-shadow:2px 2px 0 var(--ink)}
-#exitBtn{position:absolute;top:62px;left:50%;transform:translateX(-50%);pointer-events:auto;opacity:.9}
+#exitBtn{position:absolute;top:14px;right:14px;pointer-events:auto;opacity:.85;font-size:13px;padding:5px 10px 7px}
+#exitBtn:hover{opacity:1}
 /* touch: only while a match is on screen */
 #touch{position:fixed;inset:0;z-index:16;display:none}
 body.touch.ingame #touch{display:block}
@@ -217,11 +244,24 @@ body.touch #mini{left:14px;right:auto;bottom:auto;top:100px;width:96px;height:96
 @keyframes supready{50%{box-shadow:0 0 0 3px var(--ink),0 0 0 6px #ffd84a,0 0 0 9px var(--ink),0 0 18px 10px rgba(255,216,74,.7)}}
 /* results */
 #results{z-index:30;background:rgba(8,4,14,.82);display:flex;align-items:center;justify-content:center;padding:20px}
-#resBox{position:relative;background:var(--panel);box-shadow:var(--frame);padding:26px 32px 30px;display:flex;flex-direction:column;align-items:center;gap:16px;min-width:min(460px,100%);animation:pIn .2s steps(3)}
-#resPlace{font-size:80px;font-weight:700;line-height:1}
-#resSub{font-size:20px;text-shadow:2px 2px 0 var(--ink)}
+#resBox{position:relative;background:var(--panel);box-shadow:var(--frame);padding:0 32px 26px;display:flex;flex-direction:column;align-items:center;gap:16px;width:min(560px,100%);max-height:100%;overflow:auto;animation:pIn .2s steps(3)}
+#resBox.win{animation:pIn .2s steps(3),winGlow 1.2s steps(2) .2s infinite}
+#resBox>*{flex:none}
+@keyframes winGlow{50%{box-shadow:0 0 0 3px var(--ink),0 0 0 6px #ffd84a,0 0 0 9px var(--ink),inset 0 0 0 2px var(--fr2),0 0 46px 10px rgba(255,216,74,.3)}}
+#resMode{align-self:stretch;margin:0 -32px;padding:9px 16px;text-align:center;font-size:14px;font-weight:700;letter-spacing:3px;color:#ffe9a0;background:linear-gradient(180deg,#2a2240,#1d1729);border-bottom:3px solid var(--ink);box-shadow:0 3px 0 var(--fr2);text-shadow:2px 2px 0 var(--ink)}
+#resPlace{font-size:80px;font-weight:700;line-height:1;margin-top:6px;animation:pop .4s steps(4) both}
+#resSub{font-size:19px;text-align:center;max-width:520px;text-shadow:2px 2px 0 var(--ink)}
+#resStats{display:flex;gap:12px;flex-wrap:wrap;justify-content:center}
+#resStats div{min-width:96px;padding:6px 12px 8px;background:var(--panel2);box-shadow:var(--thin);text-align:center;animation:pop .35s steps(4) both}
+#resStats div:nth-child(2){animation-delay:.08s}#resStats div:nth-child(3){animation-delay:.16s}#resStats div:nth-child(4){animation-delay:.24s}
+#resStats b{display:block;font-size:26px;line-height:1.1;text-shadow:2px 2px 0 var(--ink)}
+#resStats small{font-size:11px;font-weight:700;letter-spacing:1px;color:#a89cc0}
+.resLbl{width:100%;text-align:center;font-size:12px;font-weight:700;letter-spacing:3px;color:#a89cc0}
 #resList{display:flex;gap:12px;flex-wrap:wrap;justify-content:center}
-#resList .cur{font-size:20px}
+#resList .cur{font-size:20px;animation:pop .35s steps(4) both .3s}
+#resList .cur:nth-child(3){animation-delay:.38s}#resList .cur:nth-child(4){animation-delay:.46s}#resList .cur:nth-child(5){animation-delay:.54s}
+#resBtns{display:flex;gap:18px;flex-wrap:wrap;justify-content:center;padding-top:4px}
+#resBtns .btn{font-size:22px;padding:10px 28px 14px}
 #toast{position:fixed;left:50%;top:18px;transform:translateX(-50%);z-index:60;padding:8px 16px;background:#b8342e;box-shadow:0 0 0 3px var(--ink),inset 0 -4px 0 #6a1a16,inset 0 3px 0 #ff9a90;font-size:16px;font-weight:700;text-shadow:2px 2px 0 var(--ink);pointer-events:none;transition:opacity .3s steps(3)}
 @media (max-width:820px),(max-height:520px){
   .tile{width:112px;font-size:15px;padding:7px 6px 9px}.tile .ti{width:34px;height:34px}.tile small{display:none}
@@ -230,7 +270,9 @@ body.touch #mini{left:14px;right:auto;bottom:auto;top:100px;width:96px;height:96
   #heroSkinName{font-size:18px}
   #playBtn{width:180px;font-size:30px;padding:10px 0 14px}
   #mapBtn,#modeBtn{width:180px;bottom:110px;padding:5px 8px 7px;gap:8px}#modeBtn{bottom:166px}#mapIco,#modeIco{width:48px;height:33px}#mapBtn b,#modeBtn b{font-size:14px}
-  #eqPowers{width:auto}#eqPowers .lbl{display:none}
+  #eqPowers{width:auto;padding:6px 8px 8px}#eqPowers .lbl{display:none}.eqs{width:auto}.eqs small{display:none}
+  #hudTop .cur{height:32px;padding:0 10px;font-size:15px}
+  #resPlace{font-size:56px}#resStats b{font-size:20px}#resStats div{min-width:80px}
   #eqPowers .slot{width:46px;height:46px}#eqPowers .slot canvas{width:34px;height:34px}
   #stats{display:none}
   .ptitle{font-size:22px}
@@ -258,6 +300,9 @@ body.touch #mini{left:14px;right:auto;bottom:auto;top:100px;width:96px;height:96
   .rw,.rowlbl div{height:96px}.rw canvas{width:40px!important;height:40px!important}.rw.skinrw canvas{width:38px!important;height:50px!important}
   .rowlbl{padding-top:42px;gap:10px;width:34px}.rowlbl div{font-size:12px}
   .panelScr{padding:12px}
+  #hudInfo{flex-direction:row;gap:8px}#hudInfo .cur{min-width:0}
+  #results{padding:12px}#resBox{gap:8px;padding:0 20px 16px}.resLbl{display:none}#resMode{margin:0 -20px;padding:6px 12px}#resPlace{font-size:44px;margin-top:2px}#resSub{font-size:15px}
+  #resStats div{padding:3px 8px 5px}#resStats b{font-size:17px}#resList .cur{font-size:16px;height:30px}#resBtns .btn{font-size:17px;padding:7px 18px 10px}
 }
 @media (max-width:560px){
   #leftBtns{top:auto;bottom:118px;transform:none;flex-direction:row;left:14px;gap:14px}
@@ -270,6 +315,8 @@ body.touch #mini{left:14px;right:auto;bottom:auto;top:100px;width:96px;height:96
   #mapBtn,#modeBtn{right:14px;bottom:18px;width:72px;height:auto;top:auto;padding:8px 4px 12px;justify-content:center;flex-direction:column;gap:3px}#modeBtn{right:96px}#mapBtn span,#modeBtn span{align-items:center}#mapBtn b,#modeBtn b{display:none}#mapIco,#modeIco{width:48px;height:33px}
   #eqPowers{display:none}
   #topbar .sp{display:none}
+  #hudInfo{flex-direction:row;gap:8px}#hudInfo .cur{min-width:0}#hudTop{top:66px}#feed{top:124px}body.touch #mini{top:124px}
+  #resBox{padding:0 16px 18px}#resMode{margin:0 -16px;letter-spacing:1px}
 }
 @media (max-height:420px){body.touch #mini{top:86px;width:70px;height:70px}#joy{bottom:22px}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
@@ -364,9 +411,10 @@ body.touch #mini{left:14px;right:auto;bottom:auto;top:100px;width:96px;height:96
 
 <!-- HUD -->
 <div id="hud" class="screen hidden">
+  <div id="lowHp"></div>
   <div id="hudInfo"></div>
   <div id="hudTop"><span class="cur" id="hTopL"><span id="hAlive">10</span>&nbsp;left</span><span class="cur" id="hZone"></span></div>
-  <button id="exitBtn" class="btn r sm">Leave match</button>
+  <button id="exitBtn" class="btn r sm" title="Leave match">✕ Leave</button>
   <div id="feed"></div>
   <div id="bigMsg" class="ol"></div>
   <div id="hudPow"></div>
@@ -379,9 +427,11 @@ body.touch #mini{left:14px;right:auto;bottom:auto;top:100px;width:96px;height:96
 
 <!-- RESULTS -->
 <div id="results" class="screen hidden"><div id="resBox">
+  <div id="resMode"></div>
   <div id="resPlace" class="ol">#1</div><div id="resSub"></div>
+  <div id="resStats"></div>
   <div id="resList"></div>
-  <button class="btn y" id="resOk" style="font-size:24px;padding:12px 44px 16px">Continue</button>
+  <div id="resBtns"><button class="btn b" id="resOk">Lobby</button><button class="btn y" id="resAgain">Play again</button></div>
 </div></div>
 
 <!-- MODAL -->
@@ -771,13 +821,15 @@ function refreshAll() {
   drawPreview($('#tiSkin'), sk.look, 0, { noAura: true });
   drawPreview($('#avatar'), sk.look, 0, { noAura: true, face: true });
   // equipped powers
-  const ep = $('#eqPowers'); ep.innerHTML = '<div class="lbl">Your skills</div>';
+  const ep = $('#eqPowers'); ep.innerHTML = '<div class="lbl">YOUR SKILLS</div>';
   [['LMB', 'punch'], ['Q', S.eq[0]], ['E', S.eq[1]]].forEach(([k, id]) => {
-    const s = document.createElement('div'); s.className = 'slot'; s.innerHTML = '<span class="k">' + k + '</span>';
+    const w = document.createElement('div'); w.className = 'eqs';
+    const s = document.createElement('div'); s.className = 'slot' + (id ? '' : ' empty'); s.innerHTML = '<span class="k">' + k + '</span>';
     if (id) { s.append(powerIcon(id)); s.title = POW[id].name; } else s.title = 'Empty – unlock powers in the Powers tab';
-    s.onclick = () => show('powers'); s.style.cursor = 'pointer'; ep.append(s);
+    w.onclick = () => show('powers'); w.style.cursor = 'pointer';
+    w.append(s); w.insertAdjacentHTML('beforeend', '<small>' + (id ? POW[id].name : 'Empty') + '</small>'); ep.append(w);
   });
-  $('#stats').textContent = S.stats.matches + ' matches · ' + S.stats.wins + ' wins · ' + S.stats.kills + ' knockouts';
+  $('#stats').innerHTML = '<span><b>' + S.stats.matches + '</b> matches</span><span><b>' + S.stats.wins + '</b> wins</span><span><b>' + S.stats.kills + '</b> knockouts</span>';
 }
 // lobby hero animation + background
 let lobbyT = 0;
@@ -894,10 +946,12 @@ function renderPowers() {
   const l = $('#pwList'); l.innerHTML = '';
   for (const p of POWERS) {
     const own = S.powers.includes(p.id);
-    const d = document.createElement('div'); d.className = 'pw' + (own ? ' owned' : '');
+    const eqK = p.id === 'punch' ? 'LMB' : S.eq[0] === p.id ? 'Q' : S.eq[1] === p.id ? 'E' : '';
+    const d = document.createElement('div'); d.className = 'pw' + (own ? ' owned' : ' lockd') + (eqK ? ' eq' : '');
     d.append(powerIcon(p.id, 56));
+    if (eqK) d.insertAdjacentHTML('beforeend', '<span class="eqb">ON ' + eqK + '</span>');
     const inn = document.createElement('div'); inn.className = 'in';
-    inn.innerHTML = '<div class="nm">' + p.name + '</div><div class="ds">' + p.desc + '</div><div class="st">' + (p.dmg ? 'Damage ' + p.dmg + ' · ' : '') + 'Cooldown ' + p.cd + 's</div>';
+    inn.innerHTML = '<div class="nm">' + p.name + '</div><div class="ds">' + p.desc + '</div><div class="chips">' + (p.dmg ? '<span class="chip"><em>DMG</em>' + p.dmg + '</span>' : '') + '<span class="chip"><em>CD</em>' + p.cd + 's</span></div>';
     const row = document.createElement('div'); row.className = 'row';
     if (p.id === 'punch') row.innerHTML = '<span class="st">Always equipped (left click)</span>';
     else if (!own) {
@@ -1482,8 +1536,8 @@ function finishMode() {
   endMatch(me.place);
 }
 function feed(msg, hl) {
-  const d = document.createElement('div'); d.textContent = msg; if (hl) d.style.color = '#ffd84a'; $('#feed').prepend(d);
-  setTimeout(() => d.remove(), 4500);
+  const d = document.createElement('div'); d.textContent = msg; if (hl) d.className = 'me'; $('#feed').prepend(d);
+  setTimeout(() => d.classList.add('out'), 4100); setTimeout(() => d.remove(), 4500);
   while ($('#feed').children.length > 5) $('#feed').lastChild.remove();
 }
 function heal(f, n) { const a = Math.min(n, f.maxHp - f.hp); if (a > 0) { f.hp += a; if (a > 20) addText(f.x, f.y - 50, '+' + Math.round(a), '#6aff6a'); } }
@@ -1886,9 +1940,16 @@ function updateHud() {
     let cd = 0, txt = '';
     if (i === 3) { const pct = Math.round(me.sup * 100); if (ui.lastPct !== pct) { ui.lastPct = pct; [ui.sfill, ui.tfill].forEach(e => e && (e.style.height = pct + '%')); [ui.slot, ui.tb].forEach(e => e.classList.toggle('ready', me.sup >= 1)); } return; }
     else if (i === 0) { if (ui.lastAmmo !== me.ammo) { ui.lastAmmo = me.ammo; [ui.ammo, ui.tammo].forEach(a => a && a.querySelectorAll('i').forEach((pip, k) => pip.className = k < me.ammo ? 'on' : '')); } return; }
-    else { cd = me.cds[ui.id] || 0; txt = cd.toFixed(cd < 1 ? 1 : 0); }
-    [ui.ov, ui.tov].forEach(ov => { if (!ov) return; if ((cd <= 0) !== ov.classList.contains('hidden')) ov.classList.toggle('hidden', cd <= 0); if (cd > 0 && ov.textContent !== txt) ov.textContent = txt; });
+    else {
+      cd = me.cds[ui.id] || 0; txt = cd.toFixed(cd < 1 ? 1 : 0);
+      if (cd > (ui.mx || 0)) ui.mx = cd;
+      if (cd <= 0 && ui.mx) { ui.mx = 0; [ui.slot, ui.tb].forEach(e => { if (!e) return; e.classList.remove('rdy'); void e.offsetWidth; e.classList.add('rdy'); }); }
+    }
+    const p = ui.mx ? (cd / ui.mx).toFixed(2) : '1';
+    [ui.ov, ui.tov].forEach(ov => { if (!ov) return; if ((cd <= 0) !== ov.classList.contains('hidden')) ov.classList.toggle('hidden', cd <= 0); if (cd > 0 && ov.textContent !== txt) ov.textContent = txt; if (cd > 0 && ov._p !== p) { ov._p = p; ov.style.setProperty('--p', p); } });
   });
+  const low = me.alive && !G.over && me.hp < me.maxHp * 0.3;
+  const lh = HUDC['#lowHp'] || (HUDC['#lowHp'] = $('#lowHp')); if (lh.classList.contains('on') !== low) lh.classList.toggle('on', low);
   const info = '<span class="cur">⚔ ' + me.kills + ' KO</span><span class="cur" style="color:#6aff9a">▲ ' + me.cubes + ' cubes</span>' + (G.hill ? '<span class="cur" style="color:#ffd84a">👑 ' + me.hold.toFixed(1) + 's</span>' : '');
   const hi = HUDC['#hudInfo'] || (HUDC['#hudInfo'] = $('#hudInfo')); if (hi._h !== info) { hi._h = info; hi.innerHTML = info; }
 }
@@ -2235,13 +2296,23 @@ function endMatch(place) {
       const head = mode === 'royale' ? (place === 1 ? 'You are the last one standing! ' : place <= 3 ? 'Great fight! ' : 'Knocked out. ') : (place === 1 ? 'You beat everyone! ' : place <= 3 ? 'Great fight! ' : G.exited ? 'You left the match. ' : 'Keep practicing! ');
       $('#resSub').textContent = head + (mode === 'crown' ? 'You held the hill for ' + me.hold.toFixed(1) + ' s, ' + kos + '.' : kos + (mode === 'frenzy' ? ', ' + me.deaths + ' time' + (me.deaths === 1 ? '' : 's') + ' knocked out.' : ''));
     }
-    const l = $('#resList'); l.innerHTML = '';
+    $('#resBox').classList.toggle('win', won);
+    $('#resMode').textContent = G.M.name.toUpperCase() + (G.teams ? ' · ' + (me.team ? 'RED' : 'BLUE') + ' TEAM' : ' · PLACE ' + place + ' OF ' + G.fighters.length);
+    const stat = (v, n, c) => '<div><b' + (c ? ' style="color:' + c + '"' : '') + '>' + v + '</b><small>' + n + '</small></div>';
+    let st = stat(K, 'KNOCKOUTS', '#ffb0b0');
+    if (mode === 'crown') st += stat(me.hold.toFixed(1) + 's', 'HILL TIME', '#ffd84a');
+    if (G.respawn) st += stat(me.deaths || 0, 'FALLS', '#cfc4dd');
+    else st += stat(me.cubes, 'CUBES', '#6aff9a') + stat(mmss(Math.max(0, G.t)), 'TIME', '#a8f0ff');
+    if (G.teams) st += stat(G.score[me.team || 0] + '–' + G.score[me.team ? 0 : 1], 'TEAM SCORE', me.team ? '#ff7a7a' : '#6ab0ff');
+    $('#resStats').innerHTML = st;
+    const l = $('#resList'); l.innerHTML = '<div class="resLbl">REWARDS</div>';
     const add = (cls, v) => l.insertAdjacentHTML('beforeend', '<span class="cur"><i class="ico ' + cls + '"></i>' + v + '</span>');
     add('px', '+' + px); add('tk', '+' + tk); add('xp', '+' + pxp + ' pass XP'); add('tr', (tr >= 0 ? '+' : '') + tr);
     if (after > beforeTier) l.insertAdjacentHTML('beforeend', '<div style="width:100%;text-align:center;color:#6aff9a;font-size:18px;font-weight:700">Pass tier ' + after + ' reached! Claim your rewards.</div>');
   }, won ? 1200 : 1500);
 }
 $('#resOk').onclick = () => { $('#results').classList.add('hidden'); document.body.classList.remove('ingame'); G = null; show('lobby'); };
+$('#resAgain').onclick = () => { $('#results').classList.add('hidden'); G = null; startMatch(); };
 $('#exitBtn').onclick = () => {
   if (!G || G.over) return;
   modal('Leave match?', [], [{ t: 'Leave (counts as knocked out)', c: 'r', f: () => { if (G && !G.over) { G.exited = true; if (G.respawn) { G.me.alive = false; G.me.hp = 0; G.result = 'lose'; G.me.place = 10; endMatch(10); return; } G.me.alive = false; G.me.hp = 0; G.me.place = G.fighters.filter(f => f.alive).length + 1; endMatch(G.me.place); } } }, { t: 'Keep fighting', c: 'g' }]);
